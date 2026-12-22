@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#1a0b2e" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="manifest" href='data:application/manifest+json,{"name":"The More You Know","short_name":"More You Know","start_url":".","display":"standalone","background_color":"%231a0b2e","theme_color":"%231a0b2e","description":"Swipe through random Wikipedia knowledge","icons":[{"src":"data:image\/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 192 192%27%3E%3Crect width=%27192%27 height=%27192%27 fill=%27%231a0b2e%27/%3E%3Ctext x=%2796%27 y=%27130%27 font-size=%2796%27 text-anchor=%27middle%27%3E%E2%9C%A8%3C/text%3E%3C/svg%3E","sizes":"192x192","type":"image/svg+xml"}]}' />
+<title>The More You Know</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    --bg1: #1a0b2e; --bg2: #2d1b4e; --pink: #fd5068; --yellow: #ffce00;
+  }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(135deg, var(--bg1), var(--bg2));
+    color: #fff;
+    display: flex; flex-direction: column; align-items: center;
+    overflow: hidden; user-select: none; -webkit-user-select: none;
+  }
+  header { padding: 18px 0 6px; text-align: center; }
+  header h1 { font-size: 26px; letter-spacing: 1px; }
+  header h1 span { color: var(--pink); }
+  header p { font-size: 13px; color: #c9b8e8; margin-top: 4px; }
+  #stats { font-size: 13px; color: var(--yellow); margin-top: 4px; }
+  #pickers { margin-top: 8px; display: flex; gap: 8px; justify-content: center; }
+  #pickers select {
+    background: #3b2a5e; color: #fff; border: 1px solid #6d5a9e; border-radius: 10px;
+    padding: 6px 10px; font-size: 13px; cursor: pointer; outline: none;
+  }
+  #pickers select option { color: #111; }
+  #stage {
+    position: relative; width: min(360px, 88vw); height: min(540px, 66vh);
+    margin-top: 14px; flex: none;
+  }
+  .card {
+    position: absolute; inset: 0;
+    background: linear-gradient(160deg, #ffffff, #f3edff);
+    color: #241a3c; border-radius: 22px;
+    box-shadow: 0 14px 40px rgba(0,0,0,.45);
+    padding: 22px 20px 84px;
+    display: flex; flex-direction: column;
+    cursor: grab; touch-action: none;
+    will-change: transform;
+  }
+  .card.top { z-index: 2; }
+  .card.behind { z-index: 1; transform: scale(.94) translateY(12px); pointer-events: none; }
+  .card .thumb {
+    width: 100%; height: 130px; object-fit: cover;
+    border-radius: 14px; margin-bottom: 12px; background: #e9e2f7;
+  }
+  .card .tag {
+    align-self: flex-start; font-size: 11px; font-weight: 700; letter-spacing: 1px;
+    text-transform: uppercase; color: #fff; background: var(--pink);
+    padding: 4px 10px; border-radius: 999px; margin-bottom: 10px;
+  }
+  .card h2 { font-size: 24px; line-height: 1.15; margin-bottom: 4px; }
+  .card .sub { font-size: 13px; color: #7a6a9e; margin-bottom: 14px; }
+  .card ul { list-style: none; overflow: auto; }
+  .card li {
+    position: relative; padding: 7px 0 7px 24px; font-size: 15px; line-height: 1.45;
+    border-bottom: 1px solid #ece5fa;
+  }
+  .card li:last-child { border-bottom: none; }
+  .card li::before {
+    content: "✦"; position: absolute; left: 2px; top: 8px; color: var(--pink); font-size: 13px;
+  }
+  .card .hint { position: absolute; bottom: 58px; left: 0; right: 0; text-align: center;
+    font-size: 12px; color: #a092c2; }
+  .stamp {
+    position: absolute; top: 18px; font-size: 26px; font-weight: 900; letter-spacing: 2px;
+    padding: 6px 14px; border: 4px solid currentColor; border-radius: 10px;
+    transform: rotate(-18deg); opacity: 0; transition: opacity .1s; pointer-events: none;
+  }
+  .stamp.like { left: 16px; color: #dc2626; }  .stamp.nope { right: 16px; color: #2563eb; transform: rotate(18deg); }
+  #actions { display: flex; gap: 26px; margin-top: 18px; }
+  .btn {
+    width: 62px; height: 62px; border-radius: 50%; border: none; font-size: 26px;
+    cursor: pointer; color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.4);
+    transition: transform .12s;
+  }
+  .btn:active { transform: scale(.9); }
+  #btnNext { background: #dc2626; }
+  #btnDive { background: #2563eb; }
+  #detail {
+    position: fixed; inset: 0; background: rgba(12,5,26,.86); backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center; z-index: 20; padding: 18px;
+  }
+  #detail.open { display: flex; }
+  #detailBox {
+    width: min(420px, 92vw); max-height: 82vh; overflow: auto;
+    background: linear-gradient(160deg, #fff, #f3edff); color: #241a3c;
+    border-radius: 20px; padding: 26px 24px;
+  }
+  #detailBox h3 { font-size: 22px; color: var(--pink); margin-bottom: 10px; }
+  #detailBox p { font-size: 15px; line-height: 1.6; margin-bottom: 10px; }
+  #detailBox a { color: #6d28d9; font-weight: 600; }
+  #detailBox button {
+    margin-top: 8px; width: 100%; padding: 12px; border: none; border-radius: 12px;
+    background: var(--pink); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer;
+  }
+  #toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25);
+    padding: 10px 18px; border-radius: 999px; font-size: 13px; display: none; z-index: 30;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>✨ The More <span>You Know</span></h1>
+  <p>Swipe <b style="color:#2563eb">right</b> to dive deeper · swipe <b style="color:#dc2626">left</b> for the next card</p>
+  <div id="pickers">
+    <select id="catSel" title="Topic filter">
+      <option value="All">All topics</option>
+      <option value="Science & Nature">🔬 Science & Nature</option>
+      <option value="History & Geography">🏛️ History & Geography</option>
+      <option value="People">🧑 People</option>
+      <option value="Technology">⚙️ Technology</option>
+      <option value="Arts & Culture">🎨 Arts & Culture</option>
+      <option value="Comic Books">📚 Comic Books</option>
+      <option value="Pop Culture">🎬 Pop Culture</option>
+      <option value="World Mythology">🐉 World Mythology</option>
+    </select>
+    <select id="langSel" title="Wikipedia language">
+      <option value="en">English</option>
+      <option value="nl">Nederlands</option>
+      <option value="de">Deutsch</option>
+      <option value="fr">Français</option>
+      <option value="es">Español</option>
+    </select>
+  </div>
+  <div id="stats"></div>
+</header>
+<div id="stage"></div>
+<div id="actions">
+  <button class="btn" id="btnNext" title="Next card (←)">▶</button>
+  <button class="btn" id="btnDive" title="Deep dive (→)">💡</button>
+</div>
+
+<div id="detail">
+  <div id="detailBox">
+    <h3 id="dTitle"></h3>
+    <div id="dBody"></div>
+    <a id="dLink" target="_blank" rel="noopener">Read the full Wikipedia article ↗</a>
+    <br/><br/>
+    <button id="dNext">Next card →</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+// Facts summarized from Wikipedia article intros (en.wikipedia.org).
+// ---------- Offline fallback deck (used when Wikipedia can't be reached) ----------
+const OFFLINE_CARDS = [
+  {
+    tag: "Nature", cat: "Science & Nature", emoji: "🐙", title: "Octopus",
+    sub: "Eight-limbed cephalopod mollusc",
+    bullets: [
+      "Around 300 species of soft-bodied, eight-armed molluscs, related to squid and cuttlefish.",
+      "Can radically deform its body to squeeze through tiny gaps.",
+      "Moves by jet propulsion, siphoning water backwards.",
+      "Has a complex nervous system and excellent eyesight.",
+      "Among the most intelligent and behaviourally diverse invertebrates."
+    ],
+    detail: [
+      "Octopuses inhabit coral reefs, open water, the seabed, the intertidal zone, and even abyssal depths.",
+      "Most species grow fast, mature early and live short lives. In most species the male uses a specially adapted arm to deliver sperm into the female's mantle cavity, after which he breaks down and dies, while the female lays fertilised eggs in a den and tends them.",
+      "Their two eyes and beaked mouth sit at the centre point of the eight limbs, and they are bilaterally symmetric like other cephalopods."
+    ],
+    url: "https://en.wikipedia.org/wiki/Octopus"
+  },
+  {
+    tag: "Ancient Tech", cat: "Technology", emoji: "⚙️", title: "Antikythera Mechanism",
+    sub: "The world's oldest known analogue computer",
+    bullets: [
+      "Ancient Greek hand-powered orrery (Solar System model) from the 2nd century BC.",
+      "Oldest known example of an analogue computer.",
+      "Predicted astronomical positions and eclipses decades in advance.",
+      "Also tracked the four-year cycle of games like the ancient Olympics.",
+      "Recovered in 1901 from a shipwreck off the island of Antikythera."
+    ],
+    detail: [
+      "In 1902, during a visit to the National Archaeological Museum in Athens, politician Spyridon Stais noticed a gear in one of the fragments, prompting the first study by his cousin, museum director Valerios Stais.",
+      "The device was housed in a wooden-framed case of roughly 34 × 18 × 9 cm. It was found as one lump, later split into three main fragments, now divided into 82 separate pieces after conservation; four fragments contain gears, and inscriptions helped reconstruct its workings."
+    ],
+    url: "https://en.wikipedia.org/wiki/Antikythera_mechanism"
+  },
+  {
+    tag: "Biology", cat: "Science & Nature", emoji: "🐻", title: "Tardigrade",
+    sub: "Water bears, the most resilient animals known",
+    bullets: [
+      "Eight-legged micro-animals, also called water bears or moss piglets.",
+      "Named 'Tardigrada' (slow walkers) by Lazzaro Spallanzani in 1776.",
+      "Survive extreme temperatures, pressure, radiation, dehydration and starvation.",
+      "Have even survived exposure to outer space.",
+      "About 1,500 known species; earliest fossils date back ~500 million years."
+    ],
+    detail: [
+      "The German zoologist Johann August Ephraim Goeze first described them in 1773, calling them 'Kleiner Wasserbär' (little water bear).",
+      "They live across Earth's biosphere: mountaintops, the deep sea, tropical rainforests and the Antarctic. They belong to the superphylum Ecdysozoa and lack several Hox genes found in arthropods, as well as the body region corresponding to an arthropod's thorax and abdomen."
+    ],
+    url: "https://en.wikipedia.org/wiki/Tardigrade"
+  },
+  {
+    tag: "People", cat: "People", emoji: "☢️", title: "Marie Curie",
+    sub: "Physicist & chemist, double Nobel laureate",
+    bullets: [
+      "Polish and naturalised-French scientist (1867–1934).",
+      "Only person to win Nobel Prizes in two different sciences.",
+      "Won the 1903 Physics prize for research on radioactivity.",
+      "Won the 1911 Chemistry prize for discovering radium and polonium.",
+      "First woman to win a Nobel Prize, and first female professor at the University of Paris."
+    ],
+    detail: [
+      "She and her husband Pierre were the first married couple to win a Nobel Prize, and in 1906 she became the first woman professor at the University of Paris.",
+      "Born in Warsaw in the Russian Empire, she studied at the clandestine 'Flying University' before joining her sister Bronisława in Paris in 1891, where she earned her degrees and did her scientific work. She married Pierre in 1895."
+    ],
+    url: "https://en.wikipedia.org/wiki/Marie_Curie"
+  },
+  {
+    tag: "Geology", cat: "Science & Nature", emoji: "🌋", title: "Krakatoa",
+    sub: "The volcano that roared in 1883",
+    bullets: [
+      "Caldera in the Sunda Strait between Java and Sumatra, Indonesia.",
+      "Its 1883 eruptions were among the most violent in recorded history.",
+      "A new island, Anak Krakatoa ('Child of Krakatoa'), emerged in 1927.",
+      "Its 2018 collapse caused the deadly Sunda Strait tsunami.",
+      "Possibly the blood-red sky in Edvard Munch's 'The Scream' (1893)."
+    ],
+    detail: [
+      "The caldera is part of a volcanic island group of four islands; Rakata is the only remnant of the original island of Krakatoa, mostly destroyed in 1883.",
+      "In 2004 an astronomer suggested the lurid sky over Norway in Munch's painting depicts the aftermath of the eruption. New eruptive activity since the late 20th century included the large 2018 collapse, and in the 2020s a new cinder cone grew from its scar. Krakatoa has even featured on a 100-rupiah banknote."
+    ],
+    url: "https://en.wikipedia.org/wiki/Krakatoa"
+  },
+  {
+    tag: "Space", cat: "Technology", emoji: "🚀", title: "Voyager 1",
+    sub: "The most distant human-made object",
+    bullets: [
+      "NASA space probe launched on September 5, 1977.",
+      "Flew by Jupiter, Saturn, and Saturn's moon Titan.",
+      "NASA chose a Titan flyby over Pluto for its atmosphere.",
+      "As of November 2026 it is 25.9 billion km from Earth.",
+      "Still communicates via NASA's Deep Space Network."
+    ],
+    detail: [
+      "Launched 16 days after its twin, Voyager 2, it was the first probe to provide detailed images of the moons of Jupiter and Saturn, studying their weather, magnetic fields and rings.",
+      "Its extended mission is to locate and study the boundaries of the outer heliosphere and begin exploring the interstellar medium. Real-time distance and velocity data are published by NASA and JPL."
+    ],
+    url: "https://en.wikipedia.org/wiki/Voyager_1"
+  },
+  {
+    tag: "Animals", cat: "Science & Nature", emoji: "🦫", title: "Platypus",
+    sub: "The egg-laying, venomous, duck-billed mammal",
+    bullets: [
+      "Semiaquatic egg-laying mammal from eastern Australia and Tasmania.",
+      "One of only five living monotreme species.",
+      "Hunts with electrolocation, eyes and ears closed underwater.",
+      "Males have venomous hind-leg spurs with extremely painful venom.",
+      "In 1799, scientists first examined one thought it was a sewn-together fake."
+    ],
+    detail: [
+      "Its duck bill, beaver tail and egg-laying baffled European naturalists: the first scientists to examine a preserved body in 1799 judged it a hoax made of several animals sewn together.",
+      "It is the sole living representative of its family and genus, though related species appear in the fossil record. Its unique features make it important in evolutionary biology and an icon of Australia."
+    ],
+    url: "https://en.wikipedia.org/wiki/Platypus"
+  },
+  {
+    tag: "History", cat: "History & Geography", emoji: "🗿", title: "Rosetta Stone",
+    sub: "The key to Egyptian hieroglyphs",
+    bullets: [
+      "Granodiorite stele with one decree in three scripts, from 196 BC.",
+      "Texts in hieroglyphic, Demotic, and Ancient Greek.",
+      "The near-identical texts made deciphering hieroglyphs possible.",
+      "Found in July 1799 by French officer Pierre-François Bouchard.",
+      "Discovered near Rashid (Rosetta) in Egypt's Nile Delta."
+    ],
+    detail: [
+      "Carved during the Ptolemaic dynasty on behalf of King Ptolemy V Epiphanes, it was probably first displayed in a temple, possibly at Sais, before being moved in late antiquity or the Mamluk period.",
+      "It ended up as building material in Fort Julien near Rashid, where Bouchard found it during France's invasion of Egypt. It was the first Ancient Egyptian bilingual text recovered in modern times, and lithographic copies and plaster casts soon circulated among European museums."
+    ],
+    url: "https://en.wikipedia.org/wiki/Rosetta_Stone"
+  },
+  {
+    tag: "Plants", cat: "Science & Nature", emoji: "🪰", title: "Venus Flytrap",
+    sub: "The carnivorous plant with jaws",
+    bullets: [
+      "Carnivorous plant native to the wetlands of North and South Carolina.",
+      "The only species in its genus, Dionaea.",
+      "Catches insects and arachnids with jaw-like clamping leaves.",
+      "Prey must touch trigger hairs twice within ~20 seconds to be trapped.",
+      "Traps can snap shut within a tenth of a second."
+    ],
+    detail: [
+      "The 'jaws' are the terminal parts of the plant's leaves. When prey touches a trigger hair, the trap prepares to close but only fully encloses the victim if a second hair is touched within roughly twenty seconds, a seemingly wasteful requirement that helps avoid false alarms from rain or debris.",
+      "It is closely related to the waterwheel plant and the sundews, all in the family Droseraceae; modern hybrids exist in cultivation, but Dionaea muscipula remains the only species."
+    ],
+    url: "https://en.wikipedia.org/wiki/Venus_flytrap"
+  },
+  {
+    tag: "World", cat: "History & Geography", emoji: "🧱", title: "Great Wall of China",
+    sub: "21,196 km of fortifications",
+    bullets: [
+      "Series of fortifications across northern China's historic borders.",
+      "First walls date to the 7th century BC; joined under the Qin dynasty.",
+      "Best-known sections were built by the Ming dynasty (1368–1644).",
+      "Used watchtowers, barracks, and smoke-and-fire signals.",
+      "Total length of all fortifications: 21,196 km."
+    ],
+    detail: [
+      "Beyond defence against nomadic groups from the Eurasian Steppe, the Wall served border control, immigration and emigration regulation, duties on Silk Road goods, and trade regulation.",
+      "The fortifications stretch from Liaodong in the east to Lop Lake in the west, and from the Sino-Russian border in the north to the Tao River in the south, roughly tracing the edge of the Mongolian steppe. It is a UNESCO World Heritage Site."
+    ],
+    url: "https://en.wikipedia.org/wiki/Great_Wall_of_China"
+  },
+  {
+    tag: "Astronomy", cat: "Science & Nature", emoji: "🕳️", title: "Black Hole",
+    sub: "Where not even light escapes",
+    bullets: [
+      "A body so compact that its gravity traps everything, even light.",
+      "The boundary of no escape is called the event horizon.",
+      "General relativity predicts a central singularity of infinite curvature.",
+      "First solution found in 1916; long thought a mathematical curiosity.",
+      "Cygnus X-1 was the first widely accepted black hole."
+    ],
+    detail: [
+      "Einstein's general relativity describes gravitation as the curvature of spacetime and predicts that any sufficiently compact mass forms a black hole. Crossing the event horizon traps an object inside with no locally detectable change.",
+      "18th-century thinkers first considered objects whose gravity could trap light. In the late 1950s the 1916 solution began to be interpreted physically, and theoretical work in the 1960s showed black holes are a generic prediction of the theory."
+    ],
+    url: "https://en.wikipedia.org/wiki/Black_hole"
+  },
+  {
+    tag: "History", cat: "History & Geography", emoji: "☕", title: "History of Coffee",
+    sub: "From Ethiopia to the world's cups",
+    bullets: [
+      "Wild coffee plants originated in Ethiopia.",
+      "Drinking coffee as a beverage developed in Yemen.",
+      "15th-century Sufis in Yemen used it to stay alert during night prayers.",
+      "17th-century English coffeehouses hosted politics and science debates.",
+      "Yemen's port of Mocha was the world's only coffee gateway until ~1700."
+    ],
+    detail: [
+      "In Oxford, scholars met in coffeehouses to discuss science and mathematics; in London they became venues for public debate about government and politics.",
+      "As demand grew, cultivation spread worldwide: one of the earliest New World plantings came when Gabriel de Clieu carried seedlings to Martinique in 1720, from which coffee spread to Saint-Domingue, other Caribbean islands and Mexico."
+    ],
+    url: "https://en.wikipedia.org/wiki/History_of_coffee"
+  },
+  {
+    tag: "Engineering", cat: "Technology", emoji: "🚢", title: "Suez Canal",
+    sub: "The shortcut between two seas",
+    bullets: [
+      "Artificial sea-level waterway in Egypt, opened in 1869.",
+      "Connects the Mediterranean to the Red Sea; 193.3 km long.",
+      "Divides Africa from Asia (and the Sinai from the rest of Egypt).",
+      "Saves ships ~8,900 km on the Arabian Sea–London route.",
+      "In 2021 it carried over 20,600 vessels, about 56 per day."
+    ],
+    detail: [
+      "French diplomat Ferdinand de Lesseps formed the Compagnie de Suez in 1858; construction began the following year and the canal opened on 17 November 1869 as a single-lane waterway with passing places in the Ballah Bypass.",
+      "Running from Port Said in the north to Port Tewfik at Suez, it gives vessels a direct route between the North Atlantic and northern Indian oceans, cutting the journey to about 10 days at 20 knots."
+    ],
+    url: "https://en.wikipedia.org/wiki/Suez_Canal"
+  },
+  {
+    tag: "Food", cat: "Science & Nature", emoji: "🍯", title: "Honey",
+    sub: "Flower nectar, refined by bees",
+    bullets: [
+      "Sweet, viscous foodstuff made by several bee species.",
+      "Bees refine plant nectar (or aphid honeydew) into honey.",
+      "Refining happens via regurgitation, enzymes, and water evaporation.",
+      "Stored in hexagonal beeswax honeycomb cells.",
+      "Stingless bees store theirs in wax-and-resin pots instead."
+    ],
+    detail: [
+      "Honey is made and stored to nourish bee colonies. The refinement takes place inside individual bees, through regurgitation and enzymatic activity, and in the hive, where evaporation concentrates the sugars until the honey is thick and viscous.",
+      "Honey for human consumption is collected from wild colonies or domesticated hives; honey from honey bees is the most familiar to humans thanks to its worldwide commercial production."
+    ],
+    url: "https://en.wikipedia.org/wiki/Honey"
+  },
+  {
+    tag: "Geography", cat: "History & Geography", emoji: "🏜️", title: "Sahara",
+    sub: "The largest hot desert on Earth",
+    bullets: [
+      "Covers about 9.2 million km² of North Africa.",
+      "Largest hot desert in the world; third-largest desert overall.",
+      "Only Antarctica and the Arctic are bigger (as cold deserts).",
+      "Bounded by the Mediterranean, Red Sea, Atlantic and the Sahel.",
+      "Alternates between desert and savanna on a ~20,000-year cycle."
+    ],
+    detail: [
+      "The cycle is caused by the precession of Earth's axis as it rotates around the Sun. The desert can be divided into regions including the western Sahara, the Ahaggar, Tibesti and Aïr mountains, the Ténéré desert and the Libyan Desert.",
+      "It excludes the fertile Mediterranean coast, the Atlas Mountains of the Maghreb, and the Nile Valley in Egypt and Sudan, and to the south it fades into the semi-arid savanna of the Sahel."
+    ],
+    url: "https://en.wikipedia.org/wiki/Sahara"
+  },
+  {
+    tag: "People", cat: "People", emoji: "💻", title: "Ada Lovelace",
+    sub: "The first computer programmer",
+    bullets: [
+      "English mathematician and writer (1815–1852).",
+      "Worked on Charles Babbage's proposed analytical engine.",
+      "First to see that such machines could go beyond pure calculation.",
+      "Often considered the first computer programmer.",
+      "The only legitimate child of the poet Lord Byron."
+    ],
+    detail: [
+      "Her father left a month after her birth and died when she was eight. Though often ill in childhood, she studied assiduously and married William King in 1835; when he was made 1st Earl of Lovelace in 1838 she became Countess of Lovelace.",
+      "Her education and social circle brought her into contact with Charles Babbage, Michael Faraday, Charles Wheatstone, David Brewster and even the author Charles Dickens, contacts that supported her pioneering work on computing."
+    ],
+    url: "https://en.wikipedia.org/wiki/Ada_Lovelace"
+  }
+];
+
+// ---------- Game engine ----------
+const stage = document.getElementById('stage');
+const statsEl = document.getElementById('stats');
+const EMOJIS = ['🌐','📚','🔬','🌍','🏛️','⚗️','🧠','🚀','🎨','🐘','⛰️','🧩','⚓','🔭','🦋','🎭'];
+let seen = 0, dived = 0;
+let live = false;            // true once Wikipedia fetches succeed
+let liveError = '';          // last fetch error, shown to the user
+let lang = 'en';
+let category = 'All';
+let buffer = [];             // upcoming live cards
+
+// ---------- Offline cache: remembers every live card you've seen ----------
+const CACHE_KEY = 'tmyk-cache-v1';
+let cache = (() => {
+  try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; }
+  catch (e) { return {}; }
+})();
+function saveCache() {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch (e) { /* storage full or blocked */ }
+}
+function cacheKey() { return lang + '|' + category; }
+function cacheCard(c) {
+  try {
+    const k = cacheKey();
+    const arr = cache[k] || (cache[k] = []);
+    if (arr.some(x => x.t === c.title)) return;
+    arr.push({ t: c.title, s: c.sub, b: c.bullets, u: c.url, h: c.thumb || null });
+    if (arr.length > 300) arr.splice(0, arr.length - 300); // keep max 300 per topic+language
+    saveCache();
+  } catch (e) { /* ignore */ }
+}
+function cachedCardSource() {
+  const arr = cache[cacheKey()];
+  if (!arr || !arr.length) return null;
+  const c = arr[Math.floor(Math.random() * arr.length)];
+  return {
+    emoji: EMOJIS[Math.floor(Math.random() * EMOJIS.length)],
+    tag: (category === 'All' ? 'Wikipedia' : category) + ' · saved',
+    title: c.t,
+    sub: c.s || 'A saved Wikipedia card',
+    bullets: c.b,
+    url: c.u || '',
+    thumb: c.h || null
+  };
+}
+let offlineDeck = shuffle(OFFLINE_CARDS.slice());
+let offlineIdx = 0;
+let current = null, upcoming = null;
+let fetching = false;
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const CAT_KEYWORDS = {
+  'All': null,
+  'Science & Nature': ['science','biolog','physic','chem','astronom','space','planet','star','geolog','animal','plant','species','medicine','math','ocean','sea','climate','dinosaur','insect','bird','fish','mammal','evolution','gene','fungus','forest'],
+  'History & Geography': ['history','war','empire','ancient','century','dynasty','battle','country','city','island','river','mountain','desert','kingdom','revolution','archaeolog','treaty','republic','province','border','civiliz'],
+  'People': ['painter','writer','actor','actress','singer','scientist','composer','politician','footballer','president','prime minister','philosopher','novelist','poet','explorer','inventor','physician','architect','sculptor','chemist','biologist','physicist','historian','economist','journalist','photographer','director','producer','astronaut','mathematician','dancer','choreographer','theologian','monk','saint','duke','emperor','king of','queen of'],
+  'Technology': ['technolog','comput','software','internet','engineer','machine','robot','aircraft','ship','train','engine','invention','electr','radio','telephone','satellite','nuclear','rocket'],
+  'Arts & Culture': ['film','movie','album','novel','museum','artist','music','theatre','theater','painting','sculpture','festival','television','poet','band','opera','literature','architectur','dance','mytholog','religio'],
+  'Comic Books': ['comic','manga','superhero','marvel','dc comics','batman','superman','spider','graphic novel','cartoonist','stripalbum','strips'],
+  'Pop Culture': ['film','television','music','pop','video game','anime','celebrity','fashion','disney','meme','internet culture','fandom','series','singer','actor','rapper','youtuber'],
+  'World Mythology': ['mytholog','myth','god','goddess','legend','folklore','deity','norse','zeus','odin','epic','saga','legendary','folk tale','creation']
+};
+
+function matchesCategory(card, extract) {
+  const kw = CAT_KEYWORDS[category];
+  if (!kw) return true;
+  const hay = (card.title + ' ' + card.sub + ' ' + extract.slice(0, 600)).toLowerCase();
+  return kw.some(k => hay.includes(k));
+}
+
+function updateStats() {
+  const src = live ? ' · live Wikipedia (' + lang + ')'
+    : ' · offline · ' + ((cache[cacheKey()] || []).length) + ' saved cards';
+  statsEl.textContent = `Seen: ${seen} · Deep dives: ${dived}${src}` + (liveError ? ` · ⚠ ${liveError}` : '');
+}
+
+// Split an intro paragraph into at most 5 short bullet points.
+function toBullets(extract) {
+  const sentences = extract.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/);
+  const out = [];
+  for (const s of sentences) {
+    if (!s || s.length < 12) continue;
+    out.push(s.length > 160 ? s.slice(0, 157).trimEnd() + '…' : s);
+    if (out.length === 5) break;
+  }
+  return out;
+}
+
+async function fetchByCategorySearch() {
+  // Fast path for topic filters: let Wikipedia search for a random article
+  // matching one of the topic's keywords, instead of filtering afterwards.
+  const kws = CAT_KEYWORDS[category] || [];
+  if (!kws.length) throw new Error('unknown category');
+  const kw = kws[Math.floor(Math.random() * kws.length)];
+  const u = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search`
+    + '&gsrsearch=' + encodeURIComponent(kw) + '&gsrsort=random&gsrlimit=4&gsrnamespace=0'
+    + '&prop=extracts|pageimages|info&inprop=url&explaintext=1&exintro=1&exlimit=4&pithumbsize=320&format=json&origin=*';
+  const r = await fetch(u);
+  if (!r.ok) throw new Error('http ' + r.status);
+  const d = await r.json();
+  const pages = d.query && d.query.pages ? Object.values(d.query.pages).filter(p => p.extract) : [];
+  if (!pages.length) throw new Error('no search results');
+  // Strict relevance: the keyword must appear in the title, the short
+  // description, or the opening sentences — not somewhere deep in the body.
+  const good = pages.filter(p => {
+    const hay = (p.title + ' ' + (p.description || '') + ' ' + String(p.extract).slice(0, 250)).toLowerCase();
+    return kws.some(k => hay.includes(k));
+  });
+  if (!good.length) throw new Error('no clean match');
+  const p = good[Math.floor(Math.random() * good.length)];
+  return {
+    title: p.title,
+    description: p.description || '',
+    extract: p.extract,
+    thumbnail: p.thumbnail || null,
+    content_urls: { desktop: { page: p.fullurl || `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(p.title)}` } }
+  };
+}
+
+async function fetchRandomCard() {
+  // Topic selected: Wikipedia searches within the topic directly.
+  if (category !== 'All') {
+    const data = await fetchByCategorySearch();
+    const bullets = toBullets(data.extract);
+    if (bullets.length < 3) throw new Error('too short');
+    return {
+      emoji: EMOJIS[Math.floor(Math.random() * EMOJIS.length)],
+      tag: category,
+      thumb: (data.thumbnail && data.thumbnail.source) || null,
+      title: data.title,
+      sub: data.description || 'A random Wikipedia article',
+      bullets,
+      url: data.content_urls.desktop.page
+    };
+  }
+  // Primary: REST random summary. Fallback: action API random list + extracts.
+  let data = null;
+  try {
+    const r = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/random/summary`);
+    if (r.ok) {
+      const d = await r.json();
+      if (d && d.extract && d.type !== 'disambiguation') data = d;
+    }
+  } catch (e) { /* fall through to action API */ }
+  if (!data) {
+    const u = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=random&grnnamespace=0&grnlimit=1`
+      + '&prop=extracts|info|pageimages|description&inprop=url&explaintext=1&exintro=1&pithumbsize=320&format=json&origin=*';
+    const r = await fetch(u);
+    if (!r.ok) throw new Error('http ' + r.status);
+    const d = await r.json();
+    const pages = d.query && d.query.pages ? Object.values(d.query.pages) : [];
+    const p = pages[0];
+    if (!p || !p.extract || !p.title) throw new Error('bad page');
+    data = {
+      title: p.title,
+      description: p.description || '',
+      extract: p.extract,
+      thumbnail: p.thumbnail || null,
+      content_urls: { desktop: { page: p.fullurl || `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(p.title)}` } }
+    };
+  }
+  const bullets = toBullets(data.extract);
+  if (bullets.length < 3) throw new Error('too short');
+  const card = {
+    emoji: EMOJIS[Math.floor(Math.random() * EMOJIS.length)],
+    tag: category === 'All' ? 'Wikipedia' : category,
+    thumb: (data.thumbnail && data.thumbnail.source) || null,
+    title: data.title,
+    sub: data.description || 'A random Wikipedia article',
+    bullets,
+    url: data.content_urls ? data.content_urls.desktop.page : `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(data.title)}`
+  };
+  if (category !== 'All' && !matchesCategory(card, data.extract)) throw new Error('no match');
+  return card;
+}
+
+async function fetchDetail(title) {
+  const u = `https://${lang}.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exintro=1&exlimit=1&format=json&origin=*`
+    + '&redirects=1&titles=' + encodeURIComponent(title);
+  const r = await fetch(u);
+  if (!r.ok) return null;
+  const d = await r.json();
+  const pages = d.query && d.query.pages;
+  if (!pages) return null;
+  const extract = Object.values(pages)[0].extract;
+  if (!extract) return null;
+  return extract.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/)
+    .reduce((acc, s) => {
+      if (!s) return acc;
+      if (acc.length === 0 || acc[acc.length - 1].length > 260) acc.push(s);
+      else acc[acc.length - 1] += ' ' + s;
+      return acc;
+    }, []).slice(0, 5);
+}
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+async function refill() {
+  if (fetching || buffer.length >= 6) return;
+  fetching = true;
+  let netFail = 0, hardFail = 0, rounds = 0;
+  while (buffer.length < 6 && rounds < 10 && hardFail < 25) {
+    rounds++;
+    const need = Math.min(4, 6 - buffer.length); // small batches: stay under Wikipedia's rate limits
+    const results = await Promise.allSettled(
+      Array.from({ length: need }, () => fetchRandomCard())
+    );
+    let rateLimited = false;
+    for (const r of results) {
+      if (r.status === 'fulfilled') {
+        buffer.push(r.value);
+        cacheCard(r.value);
+        if (!live) { live = true; liveError = ''; updateStats(); }
+      } else {
+        const msg = String(r.reason && r.reason.message || r.reason);
+        if (msg.startsWith('http 429') || msg.startsWith('http 5')) rateLimited = true;
+        else if (msg.includes('Failed to fetch') || msg.includes('NetworkError')) netFail++;
+        else hardFail++; // bad page, too short, category mismatch
+      }
+    }
+    if (rateLimited) await wait(1500); // polite pause instead of hammering the API
+    if (netFail >= 4) break; // connection truly gone
+  }
+  if (netFail >= 4) {
+    if (live) { live = false; } // drop back to the offline deck instead of an endless loading card
+    liveError = 'no Wikipedia connection, offline deck active';
+  } else if (buffer.length === 0) {
+    liveError = 'filter finds few matches, try another topic';
+  } else if (live) {
+    liveError = '';
+  }
+  fetching = false;
+  updateStats();
+  // Keep at least 4 cards ready: top up again shortly if we fell below.
+  if (live && buffer.length < 4) setTimeout(refill, 300);
+}
+
+const LOADING_CARD = {
+  emoji: '⏳', tag: 'Even geduld…', title: 'Fresh article loading',
+  sub: 'Wikipedia is picking something random for you',
+  bullets: ['Swipe right again in a second and your new card is here.'],
+  url: '', thumb: null
+};
+
+function nextSource() {
+  if (live) {
+    if (buffer.length > 0) return buffer.shift();
+    return LOADING_CARD;
+  }
+  // Offline: first replay saved Wikipedia cards for this language+topic...
+  const saved = cachedCardSource();
+  if (saved) return saved;
+  // ...then the built-in starter deck.
+  const pool = category === 'All' ? offlineDeck : offlineDeck.filter(c => c.cat === category);
+  const use = pool.length ? pool : offlineDeck;
+  if (offlineIdx >= use.length) { shuffle(use); offlineIdx = 0; }
+  return use[offlineIdx++ % use.length];
+}
+
+function cardHTML(c) {
+  return `
+    <div class="tag">${c.emoji} ${c.tag}</div>
+    ${c.thumb ? `<img class="thumb" src="${c.thumb}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
+    <h2>${c.title}</h2>
+    <div class="sub">${c.sub}</div>
+    <ul>${c.bullets.map(b => `<li>${b}</li>`).join('')}</ul>
+    <div class="hint">← next&nbsp;&nbsp;·&nbsp;&nbsp;more info →</div>
+    <div class="stamp like">NEXT</div>
+    <div class="stamp nope">DEEP DIVE</div>`;
+}
+
+function render() {
+  stage.innerHTML = '';
+  if (!current) current = nextSource();
+  if (!upcoming) upcoming = nextSource();
+  refill();
+  const card = document.createElement('div');
+  card.className = 'card top';
+  card.innerHTML = cardHTML(current);
+  stage.appendChild(card);
+  const behind = document.createElement('div');
+  behind.className = 'card behind';
+  behind.innerHTML = cardHTML(upcoming);
+  stage.appendChild(behind);
+  attachDrag(card);
+  updateStats();
+  // If a loading card is visible, keep retrying every second until it's replaced.
+  if (current === LOADING_CARD || upcoming === LOADING_CARD) scheduleAutoRetry();
+}
+
+let retryTimer = null;
+function scheduleAutoRetry() {
+  if (retryTimer) return;
+  retryTimer = setInterval(async () => {
+    if (current !== LOADING_CARD && upcoming !== LOADING_CARD) {
+      clearInterval(retryTimer); retryTimer = null;
+      return;
+    }
+    await refill();
+    if (buffer.length > 0) {
+      if (current === LOADING_CARD) {
+        current = buffer.shift();
+        if (upcoming === LOADING_CARD) upcoming = nextSource();
+        render();
+      } else if (upcoming === LOADING_CARD) {
+        upcoming = nextSource();
+        render();
+      }
+    }
+    if (current !== LOADING_CARD && upcoming !== LOADING_CARD) {
+      clearInterval(retryTimer); retryTimer = null;
+    }
+  }, 1000);
+}
+
+async function showDetail(c) {
+  dived++;
+  document.getElementById('dTitle').textContent = `${c.emoji} ${c.title}`;
+  document.getElementById('dBody').innerHTML = '<p>Loading more detail…</p>';
+  document.getElementById('dLink').href = c.url;
+  document.getElementById('detail').classList.add('open');
+  let paras = c.detail || null;
+  if (!paras && live) paras = await fetchDetail(c.title);
+  if (!paras) paras = c.detail || c.bullets;
+  document.getElementById('dBody').innerHTML = paras.map(p => `<p>${p}</p>`).join('');
+  updateStats();
+}
+
+function nextCard() {
+  seen++;
+  current = upcoming;
+  upcoming = nextSource();
+  refill();
+  render();
+}
+
+function fly(card, dir, cb) {
+  card.style.transition = 'transform .35s ease, opacity .35s ease';
+  card.style.transform = `translateX(${dir * 480}px) rotate(${dir * 25}deg)`;
+  card.style.opacity = '0';
+  setTimeout(cb, 320);
+}
+
+function attachDrag(card) {
+  let startX = 0, dx = 0, dragging = false;
+  const like = card.querySelector('.stamp.like');
+  const nope = card.querySelector('.stamp.nope');
+
+  card.addEventListener('pointerdown', e => {
+    dragging = true; startX = e.clientX; dx = 0;
+    card.setPointerCapture(e.pointerId);
+    card.style.transition = 'none';
+  });
+  card.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    dx = e.clientX - startX;
+    const rot = dx / 14;
+    card.style.transform = `translateX(${dx}px) rotate(${rot}deg)`;
+    like.style.opacity = dx < -70 ? 1 : 0;   // dragging left → NEXT
+    nope.style.opacity = dx > 70 ? 1 : 0;    // dragging right → DEEP DIVE
+  });
+  card.addEventListener('pointerup', () => {
+    if (!dragging) return;
+    dragging = false;
+    like.style.opacity = 0; nope.style.opacity = 0;
+    if (dx > 100) { fly(card, 1, () => showDetail(current)); }          // swipe right → deep dive
+    else if (dx < -100) { fly(card, -1, nextCard); } // swipe left → next
+    else { card.style.transition = 'transform .25s ease'; card.style.transform = ''; }
+  });
+  card.addEventListener('pointercancel', () => {
+    dragging = false;
+    card.style.transition = 'transform .25s ease';
+    card.style.transform = '';
+  });
+}
+
+// Buttons & keyboard
+document.getElementById('btnDive').onclick = () => {
+  const card = stage.querySelector('.card.top');
+  if (card) fly(card, 1, () => showDetail(current));
+};
+document.getElementById('btnNext').onclick = () => {
+  const card = stage.querySelector('.card.top');
+  if (card) fly(card, -1, nextCard);
+};
+document.getElementById('dNext').onclick = () => {
+  document.getElementById('detail').classList.remove('open');
+  nextCard();
+};
+document.getElementById('detail').addEventListener('click', e => {
+  if (e.target.id === 'detail') {
+    document.getElementById('detail').classList.remove('open');
+    nextCard();
+  }
+});
+document.addEventListener('keydown', e => {
+  if (document.getElementById('detail').classList.contains('open')) {
+    if (e.key === 'Escape' || e.key === 'ArrowRight') document.getElementById('dNext').click();
+    return;
+  }
+  if (e.key === 'ArrowRight') document.getElementById('btnDive').click();
+  if (e.key === 'ArrowLeft') document.getElementById('btnNext').click();
+});
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  setTimeout(() => { t.style.display = 'none'; }, 1800);
+}
+
+// Topic & language pickers
+document.getElementById('catSel').onchange = e => {
+  category = e.target.value;
+  buffer = []; liveError = '';
+  current = null; upcoming = null;
+  render();
+  toast(category === 'All' ? 'Showing all topics' : 'Filter: ' + category);
+};
+document.getElementById('langSel').onchange = e => {
+  lang = e.target.value;
+  buffer = []; liveError = '';
+  current = null; upcoming = null;
+  offlineDeck = shuffle(OFFLINE_CARDS.slice()); offlineIdx = 0;
+  render();
+  if (!live) {
+    liveError = 'no Wikipedia connection: language ' + lang.toUpperCase() + ' needs internet (offline deck is English only)';
+    updateStats();
+    toast('No Wikipedia connection — the offline deck is English only');
+  } else {
+    toast('Language: ' + lang.toUpperCase());
+  }
+};
+
+render();
+refill();
+toast('Swipe right for next · left for details');
+</script>
+</body>
+</html>
